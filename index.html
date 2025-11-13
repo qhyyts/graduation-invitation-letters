@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Thư mời - Video riêng</title>
+  <style>
+    body{font-family:System-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;margin:0;background:#f7fafc;color:#0f172a}
+    .wrap{max-width:900px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;gap:12px}
+    h1{margin:0;font-size:20px}
+    .card{background:#fff;padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06);margin-top:16px}
+    label{display:block;margin:8px 0;font-weight:600}
+    input[type=text]{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e8eb}
+    button{background:#0b74de;color:white;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .hint{color:#6b7280;font-size:13px;margin-top:8px}
+    .videoWrap{margin-top:12px}
+    iframe, video{width:100%;height:420px;border-radius:8px;border:0;background:#000}
+    .name{font-weight:700;margin-bottom:6px}
+    .small{font-size:13px;color:#374151}
+    .center{display:flex;gap:8px;align-items:center}
+    footer{margin-top:18px;color:#6b7280;font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Thư mời cá nhân — Xem clip riêng</h1>
+    </header>
+
+    <div class="card" id="mainCard">
+      <div id="viewArea">
+        <p class="hint">Quét mã QR hoặc mở link có chứa token (ví dụ <code>?t=A7k9x</code>) để xem clip riêng của bạn.</p>
+
+        <div id="loginBox">
+          <label>Nhập mã (token) hoặc tên:</label>
+          <div class="center">
+            <input id="tokenInput" type="text" placeholder="Ví dụ: A7k9x hoặc baohan" />
+            <button id="btnOpen">Xem</button>
+          </div>
+          <div class="hint">Gợi ý: bạn có thể dùng mã ngẫu nhiên (token) để không dùng tên gốc — an toàn hơn.</div>
+        </div>
+
+        <div id="videoBox" style="display:none" class="videoWrap">
+          <div class="name" id="personName"></div>
+          <div id="playerContainer"></div>
+          <div style="margin-top:8px">
+            <button id="btnBack" class="ghost">Quay lại</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <footer>
+      <div class="small">Hướng dẫn nhanh: 1) Upload video lên Google Drive → lấy link dạng <code>https://drive.google.com/file/d/VIDEO_ID/preview</code> 2) Thêm mapping token→link vào file <code>mapping</code> trong mã nguồn. 3) Host trang này trên GitHub Pages (hoặc Netlify) rồi in QR chứa link: <code>https://your-site/?t=TOKEN</code>.</div>
+    </footer>
+  </div>
+
+  <script>
+    // === CẤU HÌNH: mapping token -> {name, embed} ===
+    // Chú ý: embed có thể là:
+    // - link Google Drive preview: "https://drive.google.com/file/d/VIDEO_ID/preview"
+    // - link mp4 trực tiếp: "https://example.com/video.mp4"
+    // - link YouTube embed: "https://www.youtube.com/embed/VIDEOID"
+    const mapping = {
+      // ví dụ mẫu: token ngẫu nhiên hoặc tên không dấu
+      "A7k9x": { name: "Bảo Hân", embed: "https://drive.google.com/file/d/VIDEO_ID_BAOHAN/preview" },
+      "baohan": { name: "Bảo Hân (tên)", embed: "https://drive.google.com/file/d/VIDEO_ID_BAOHAN/preview" },
+      // Thêm dòng cho từng người ở đây, ví dụ:
+      // "C3m2z": { name: "Minh", embed: "https://drive.google.com/file/d/VIDEO_ID_MINH/preview" }
+    };
+
+    // === UI logic ===
+    const tokenInput = document.getElementById('tokenInput');
+    const btnOpen = document.getElementById('btnOpen');
+    const videoBox = document.getElementById('videoBox');
+    const playerContainer = document.getElementById('playerContainer');
+    const personNameEl = document.getElementById('personName');
+    const btnBack = document.getElementById('btnBack');
+
+    function showVideoEntry(token) {
+      const key = token && token.trim() ? token.trim() : '';
+      if (!key) { alert('Nhập mã/token hoặc tên'); return; }
+      const rec = mapping[key];
+      if (!rec) { alert('Không tìm thấy clip cho mã này'); return; }
+      personNameEl.textContent = rec.name || 'Video cá nhân';
+      // Clear
+      playerContainer.innerHTML = '';
+      // Decide how to render based on embed URL
+      const url = rec.embed;
+      if (!url) { alert('Embed URL trống'); return; }
+      if (url.includes('drive.google.com') || url.includes('youtube.com') || url.includes('youtu.be')) {
+        // render iframe
+        const iframe = document.createElement('iframe');
+        iframe.setAttribute('src', url);
+        iframe.setAttribute('allowfullscreen','');
+        iframe.setAttribute('loading','lazy');
+        playerContainer.appendChild(iframe);
+      } else if (url.endsWith('.mp4')) {
+        // render video tag
+        const vid = document.createElement('video');
+        vid.setAttribute('controls','');
+        vid.setAttribute('playsinline','');
+        vid.src = url;
+        playerContainer.appendChild(vid);
+      } else {
+        // fallback to iframe
+        const iframe = document.createElement('iframe');
+        iframe.setAttribute('src', url);
+        iframe.setAttribute('allowfullscreen','');
+        playerContainer.appendChild(iframe);
+      }
+      document.getElementById('loginBox').style.display = 'none';
+      videoBox.style.display = 'block';
+      // push state so page shows token in URL
+      try {
+        const u = new URL(location.href);
+        u.searchParams.set('t', key);
+        history.replaceState({}, '', u.toString());
+      } catch(e){}
+    }
+
+    btnOpen.addEventListener('click', ()=> showVideoEntry(tokenInput.value));
+
+    btnBack.addEventListener('click', ()=>{
+      document.getElementById('loginBox').style.display = 'block';
+      videoBox.style.display = 'none';
+      playerContainer.innerHTML='';
+      personNameEl.textContent='';
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('t');
+        history.replaceState({}, '', u.toString());
+      } catch(e){}
+    });
+
+    // On load: if ?t=... present, auto-open
+    (function autoOpenFromUrl(){
+      try {
+        const params = new URLSearchParams(location.search);
+        const t = params.get('t');
+        if (t) {
+          tokenInput.value = t;
+          // small delay to allow layout
+          setTimeout(()=> showVideoEntry(t), 200);
+        }
+      } catch(e){}
+    })();
+
+    // === NOTES for you when editing mapping ===
+    // - Replace VIDEO_ID_BAOHAN with the actual Google Drive file id from the share link.
+    // - To get Google Drive preview link: https://drive.google.com/file/d/FILE_ID/preview
+    // - Make sure the Drive file's sharing is set to 'Anyone with the link can view' (if you want easy access).
+    // - For better privacy, consider creating tokens randomly (not the person's real name) and share token only on the card/sms.
+  </script>
+</body>
+</html>
